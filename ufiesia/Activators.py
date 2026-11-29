@@ -1,7 +1,8 @@
 # Activators
-# 2026.11.24 A.Inoue
+# 2026.11.29 A.Inoue
 
 from ufiesia.Config import *
+from ufiesia import safe_np as snp # GELUで使うerfをnumpy/cupy両方で提供
 
 
 # backendに応じたerf。CuPyではcupyx、NumPyではSciPyまたは近似式を使う
@@ -72,7 +73,7 @@ def step(x):
 
 class Sigmoid(ActivatorBase):
     def forward(self, x, **kwargs):
-        y = 1 / (1 + np.exp(-x))
+        y = snp.sigmoid(x)
         self.y = y
         return y
 
@@ -90,7 +91,7 @@ class SigmoidWithLoss(ActivatorBase):
         self.sumup = kwargs.pop('sumup', False)
         
     def forward(self, x, **kwargs):
-        y = 1 / (1 + np.exp(-x))
+        y = snp.sigmoid(x)
         self.y = y
         return y
 
@@ -105,7 +106,7 @@ class SigmoidOut(ActivatorBase):
         super().__init__()
         
     def forward(self, x, **kwargs):
-        y = 1 / (1 + np.exp(-x))
+        y = snp.sigmoid(x)
         self.y = y
         return y
 
@@ -194,7 +195,7 @@ class ELU(ActivatorBase):
         
     def forward(self, x, **kwargs):
         self.x = x
-        y = np.where(x<=0, self.c * (np.exp(x) - 1), x)
+        y = np.where(x<=0, self.c * np.expm1(np.minimum(x, 0)), x)
         self.y = y
         return y #.astype(Config.dtype)
 
@@ -215,13 +216,13 @@ class Swish(ActivatorBase):
     def forward(self, x, **kwargs):
         self.x = x
         beta_x = self.beta * x
-        s = 1 / (1 + np.exp(-beta_x)) # sigmoid
+        s = snp.sigmoid(beta_x)
         y = x * s
         return y
 
     def backward(self, gy):
         x = self.x
-        s = 1 / (1 + np.exp(-self.beta * x))
+        s = snp.sigmoid(self.beta * x)
         gx = gy * (s + self.beta * x * s * (1 - s))
         return gx
 
@@ -231,12 +232,12 @@ def swish(x, beta=1.0):
 class Softplus(ActivatorBase):
     def forward(self, x, **kwargs):
         self.x = x
-        y = np.log(1 + np.exp(x))
+        y = snp.softplus(x)
         return y
 
     def backward(self, gy):
         x = self.x              
-        gx = gy / (1 + np.exp(-x))
+        gx = gy * snp.sigmoid(x)
         return gx
 
 def softplus(x):
@@ -245,14 +246,14 @@ def softplus(x):
 class Mish(ActivatorBase):
     def forward(self, x, **kwargs):
         self.x = x
-        ts = np.tanh(np.log(1 + np.exp(x)))
+        ts = np.tanh(snp.softplus(x))
         y = x * ts
         return y
 
     def backward(self, gy):
         x = self.x
-        s = 1 / (1 + np.exp(-x))
-        ts = np.tanh(np.log(1 + np.exp(x)))
+        s = snp.sigmoid(x)
+        ts = np.tanh(snp.softplus(x))
         gx = gy * (ts + (1 - ts**2) * x * s)
         return gx
 

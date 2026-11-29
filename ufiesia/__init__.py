@@ -19,6 +19,7 @@ __all__ = (
 CURRENT_MODULES = (
     'Config',
     'Functions',
+    'safe_np',
     'Activators',
     'Optimizers',
     'Initializer',
