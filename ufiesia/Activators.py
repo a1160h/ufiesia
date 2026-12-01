@@ -1,5 +1,5 @@
 # Activators
-# 2026.11.29 A.Inoue
+# 2026.11.30 A.Inoue
 
 from ufiesia.Config import *
 from ufiesia import safe_np as snp # GELUで使うerfをnumpy/cupy両方で提供
@@ -96,9 +96,12 @@ class SigmoidWithLoss(ActivatorBase):
         return y
 
     def backward(self, t): # クロスエントロピー誤差との組合わせでの逆伝播(gyには正解値)
-        y = self.y         
-        gx = (y - t)  
-        return gx / len(t) if not self.sumup else gx
+        y = self.y
+        gx = y - t
+        if self.sumup:
+            return gx
+        gx *= 1.0 / len(t)     # gxのdtype維持（意図しない型昇格の防止）
+        return gx
 
 class SigmoidOut(ActivatorBase):
     def __init__(self, **kwargs):
@@ -447,12 +450,15 @@ class SoftmaxWithLoss(ActivatorBase):
         else:
             t = np.array(t, dtype=int)
         #N = y.size // vr        # N=B*T
-        dx = y.copy()    
-        dx = dx.reshape(-1, vr)       # reshapeしても元の変数を参照
+        gx = y.copy()    
+        gx = gx.reshape(-1, vr)       # reshapeしても元の変数を参照
         t = t.reshape(-1)
-        dx[np.arange(len(t)), t] -= 1 # tの指す所を-1 yも更新されることに注意　
-        dx = dx.reshape(*self.x_shape)
-        return dx / len(t) if not self.sumup else dx
+        gx[np.arange(len(t)), t] -= 1 # tの指す所を-1 　
+        gx = gx.reshape(*self.x_shape)
+        if self.sumup:
+            return gx
+        gx *= 1.0 / len(t) # gxのdtype維持（意図しない型昇格の防止）
+        return gx
 
 class SoftmaxWithLossMasked(ActivatorBase):
     def __init__(self, **kwargs):
@@ -476,16 +482,16 @@ class SoftmaxWithLossMasked(ActivatorBase):
         else:
             t = np.array(t, dtype=int)
         #N = y.size // vr        # N=B*T
-        dx = y.copy()    
-        dx = dx.reshape(-1, vr)
+        gx = y.copy()    
+        gx = gx.reshape(-1, vr)
         t = t.reshape(-1)
         mask = (t != self.ignore_label).reshape(-1)
-        dx[np.arange(len(t)), t] -= 1     # tの指す所を-1
+        gx[np.arange(len(t)), t] -= 1     # tの指す所を-1
         if not self.sumup:
-            dx /= np.sum(mask)         # 評価数(バッチ数の代わり)
-        dx *= mask[:, np.newaxis]    # ignore_labelに該当するデータは勾配を0にする
-        dx = dx.reshape(*self.x_shape)
-        return dx
+            gx /= np.sum(mask)         # 評価数(バッチ数の代わり)
+        gx *= mask[:, np.newaxis]    # ignore_labelに該当するデータは勾配を0にする
+        gx = gx.reshape(*self.x_shape)
+        return gx
     
 class SoftmaxWithLoss2(ActivatorBase):
     def __init__(self, **kwargs):

@@ -19,3 +19,12 @@ def softplus(x):
     # log1pを用いることで微小値に対する計算精度も確保
     return np.maximum(x, 0) + np.log1p(np.exp(-np.abs(x)))
 
+# 有限の疑似無限大（finite pseudo-infinity）
+# np.inf では 0 * np.inf が NaN となるため、
+# 無限大の代用となる十分に大きな有限値を用いる。
+# Config.dtype に応じた値を参照時に動的に返す。
+
+def __getattr__(name):
+    if name == 'inf':
+        return 1e4 if np.dtype(Config.dtype) == np.dtype('float16') else 1e30
+    raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
