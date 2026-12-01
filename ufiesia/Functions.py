@@ -1,7 +1,8 @@
 # Functions 順伝播逆伝播双方に対応した関数
-# 20260920 A.Inoue
+# 20261201 A.Inoue
 
 from ufiesia.Config import *
+from ufiesia import safe_np as snp
 from functools import reduce
 import itertools
 
@@ -823,7 +824,7 @@ def dot(x0, x1):
 class MatMul:
     def forward(self, x0, x1):
         self.x0, self.x1 = x0, x1
-        y = np.matmul(x0, x1)
+        y = snp.matmul(x0, x1)
         return y
 
     def backward(self, gy):
@@ -832,8 +833,8 @@ class MatMul:
         #x1T = x1.T if x1.ndim <= 2 else x1.transpose(*range(x1.ndim)[:-2], -1, -2)
         x0T = x0.T if x0.ndim <= 2 else np.transpose(x0, (*range(x0.ndim)[:-2], -1, -2))
         x1T = x1.T if x1.ndim <= 2 else np.transpose(x1, (*range(x1.ndim)[:-2], -1, -2))
-        gx0 = np.matmul(gy, x1T)
-        gx1 = np.matmul(x0T, gy)
+        gx0 = snp.matmul(gy, x1T)
+        gx1 = snp.matmul(x0T, gy)
         return gx0, gx1
      
 def matmul(x0, x1):
@@ -906,7 +907,7 @@ class MatMulLinear:
         
     def forward(self, x, w, b):
         self.x, self.w, self.b = x, w, b
-        y = np.matmul(x, w)
+        y = snp.matmul(x, w)
         if self.bias:
             y += b
         return y
@@ -915,7 +916,7 @@ class MatMulLinear:
         x, w, b = self.x, self.w, self.b
         #x_T = x.T if x.ndim <= 2 else x.reshape(-1, x.shape[-1]).T
         x_T = x.T if x.ndim <= 2 else np.reshape(x, (-1, x.shape[-1])).T
-        gx = np.matmul(gy, w.T)
+        gx = snp.matmul(gy, w.T)
         #gyf = gy.reshape(-1, gy.shape[-1])
         gyf = np.reshape(gy, (-1, gy.shape[-1]))
         gw = np.dot(x_T, gyf)
@@ -933,7 +934,7 @@ class MatMulLinear_bkup:
         
     def forward(self, x, w, b):
         self.x, self.w, self.b = x, w, b
-        y = np.matmul(x, w)
+        y = snp.matmul(x, w)
         if self.bias:
             y += b
         return y
@@ -942,8 +943,8 @@ class MatMulLinear_bkup:
         # wやbの次元数
         x, w, b = self.x, self.w, self.b
         x_T = x.T if x.ndim <= 2 else np.transpose(x, (*range(x.ndim)[:-2], -1, -2))
-        gx = np.matmul(gy, w.T)
-        gw = np.matmul(x_T, gy)
+        gx = snp.matmul(gy, w.T)
+        gw = snp.matmul(x_T, gy)
         if self.bias:
             gb = np.sum(gy, axis=0)
         else:
@@ -982,7 +983,7 @@ class ScaleDotLinear:
         self.matmul = matmul 
         self.bias = bias
         self.scale = scale
-        self.dot = np.matmul if matmul else np.dot
+        self.dot = snp.matmul if matmul else np.dot
         self.eps = eps
         
     def forward(self, x, w, b, g=1.0):

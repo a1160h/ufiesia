@@ -10,9 +10,10 @@ from ufiesia.Config import *
 
 def sigmoid(x):
     # expの引数を常に0以下にすることでオーバーフローを防止
+    # np.whereによる型昇格の対応
     e = np.exp(-np.abs(x))
-    return np.where(x >= 0, 1, e) / (1 + e)
-
+    y = np.where(x >= 0, 1, e).astype(x.dtype, copy=False)
+    return y / (1 + e)
 
 def softplus(x):
     # 数学的に等価な式への変形によりオーバーフローを防止
@@ -28,3 +29,22 @@ def __getattr__(name):
     if name == 'inf':
         return 1e4 if np.dtype(Config.dtype) == np.dtype('float16') else 1e30
     raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
+
+
+
+
+def matmul(x, w):
+    if (np.__name__ == 'cupy'
+            and x.dtype.name == 'bfloat16'
+            and w.dtype.name == 'bfloat16'):
+
+        if x.ndim > 2 and w.ndim == 2:
+            y = np.matmul(x.reshape(-1, x.shape[-1]), w)
+            return y.reshape(*x.shape[:-1], w.shape[-1])
+
+        if x.ndim > 2 or w.ndim > 2:
+            y = np.matmul(x.astype('float32'),
+                          w.astype('float32'))
+            return y.astype(x.dtype)
+
+    return np.matmul(x, w)
