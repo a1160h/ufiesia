@@ -1,5 +1,5 @@
 # Functions 順伝播逆伝播双方に対応した関数
-# 20261201 A.Inoue
+# 20261203 A.Inoue
 
 from ufiesia.Config import *
 from ufiesia import safe_np as snp
@@ -978,52 +978,43 @@ class DualDotLinear:
 
 class ScaleDotLinear:
     """ ニューラルネットワークで使う基本の重み付け和、ReParameterization対応 """
-    def __init__(self, matmul=False, bias=True, scale=False, eps=1e-8):
+    def __init__(self, matmul=False, bias=True, scale=False):
         pass  # Function.__init__ is not needed in ufiesia
-        self.matmul = matmul 
+        self.matmul = matmul
         self.bias = bias
         self.scale = scale
         self.dot = snp.matmul if matmul else np.dot
-        self.eps = eps
-        
+
     def forward(self, x, w, b, g=1.0):
         self.x, self.w, self.b, self.g = x, w, b, g
         y = self.dot(x, w)
         if self.scale:
-            y *= g 
+            y *= g
         if self.bias:
             y += b
-        self.y = y
         return y
 
     def backward(self, gy):
         x, w, b, g = self.x, self.w, self.b, self.g
-        y = self.y
-        #x_T = x.T if x.ndim <= 2 else x.reshape(-1, x.shape[-1]).T
+
         x_T = x.T if x.ndim <= 2 else np.reshape(x, (-1, x.shape[-1])).T
-        #gyf = gy.reshape(-1, gy.shape[-1])
         gyf = np.reshape(gy, (-1, gy.shape[-1]))
-        
+
         gx = self.dot(gy, w.T)
         gw = self.dot(x_T, gyf)
-        if self.scale:
-            gx *= g
-            gw *= g
-        
+
         if self.bias:
             gb = np.sum(gyf, axis=0)
         else:
             gb = None
 
         if self.scale:
-            if np.abs(g) > self.eps: # 通常
-                z = y - b if self.bias else y # z=g*(x@w)
-                gg = np.sum(z * gy) / g       # gg=Σgy*(x@w)
-            else:                    # gが0に近いときだけ再計算
-                xw = self.dot(x, w)                    
-                gg = np.sum(gy * xw)
+            gg = np.sum(w * gw)
+            gx *= g
+            gw *= g
         else:
             gg = None
+
         return gx, gw, gb, gg
 
 class Flatten:
