@@ -5,29 +5,6 @@ from ufiesia.Config import *
 from ufiesia import safe_np as snp # GELUで使うerfをnumpy/cupy両方で提供
 
 
-# backendに応じたerf。CuPyではcupyx、NumPyではSciPyまたは近似式を使う
-def _erf(x):
-    if np.__name__ == 'cupy':
-        from cupyx.scipy.special import erf
-        return erf(x)
-    try:
-        from scipy.special import erf
-        return erf(x)
-    except ImportError:
-        a1 = 0.254829592
-        a2 = -0.284496736
-        a3 = 1.421413741
-        a4 = -1.453152027
-        a5 = 1.061405429
-        p  = 0.3275911
-        sign = np.sign(x)
-        ax = np.abs(x)
-        t = 1.0 / (1.0 + p * ax)
-        poly = (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t
-        y = 1.0 - poly * np.exp(-ax * ax)
-        return sign * y
-
-
 def _convert_one_hot(t, size):
     t = np.asarray(t, dtype=int)
     y = np.zeros(t.shape + (size,), dtype=Config.dtype)
@@ -45,6 +22,9 @@ class ActivatorBase:
     
     def update(self, *args, **kwargs): 
         pass                          # update()メソッドは何もしない 
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class Identity(ActivatorBase):
     def forward(self, x, **kwargs):
@@ -275,7 +255,7 @@ class GELU(ActivatorBase):
 
     def forward(self, x, **kwargs):
         self.x = x
-        z = _erf(x * self.inv_sqrt2)
+        z = snp.erf(x * self.inv_sqrt2)
         y = 0.5 * x * (1.0 + z)
         return y
 
@@ -285,7 +265,7 @@ class GELU(ActivatorBase):
 
     def backward(self, gy):
         x = self.x
-        z = _erf(x * self.inv_sqrt2)
+        z = snp.erf(x * self.inv_sqrt2)
         pdf = self.c * np.exp(-0.5 * x**2)
         dgelu_dx = 0.5 * (1.0 + z) + 0.5 * x * pdf
         return gy * dgelu_dx
@@ -438,6 +418,9 @@ class SoftmaxCrossEntropy:
         z, t = self.z, self.t
         gz = self.selector.scatter(y) 
         return gz / self.k
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 
 class SoftmaxWithLoss(ActivatorBase):

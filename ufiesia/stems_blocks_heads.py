@@ -82,6 +82,9 @@ class FeedForward:
         self.linear_i.update(**kwargs)
         self.linear_o.update(**kwargs)
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class SwiGLU:
     """
     ゲート付き FFN(Llama/QwenのMLP) y = down(SiLU(gate(x)) * up(x))
@@ -146,6 +149,9 @@ class SwiGLU:
         self.linear_g.update(**kwargs)
         self.linear_i.update(**kwargs)
         self.linear_o.update(**kwargs)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class CausalConvFeedForward2:
     """ Causal Conv を持つ FeedForward """
@@ -228,6 +234,9 @@ class CausalConvFeedForward2:
         self.conv1.update(**kwargs)
         self.linear_o.update(**kwargs)
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class CausalConvFeedForward:
     """ Causal Conv を持つ FeedForward """
         # Conv1dLayer(M, Fw, stride, pad)causal padding は外側で左側だけに行うので pad=0
@@ -298,6 +307,9 @@ class CausalConvFeedForward:
     def update(self, **kwargs):
         self.conv.update(**kwargs)
         self.linear_o.update(**kwargs)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class CausalConvFeedForward_bkup:
     """ Causal Conv をボトルネック部に持つ FeedForward """
@@ -374,6 +386,9 @@ class CausalConvFeedForward_bkup:
         self.linear_i.update(**kwargs)
         self.conv.update(**kwargs)
         self.linear_o.update(**kwargs)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
 class TransformerBlock:
@@ -485,6 +500,9 @@ class TransformerBlock:
         self.ffwd.update(**kwargs)
         self.ln1.update(**kwargs)
         self.ln2.update(**kwargs)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
 class ConvBlock:

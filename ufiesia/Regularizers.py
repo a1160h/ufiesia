@@ -27,6 +27,9 @@ class EntropyUnit:
         gp = ge * (-np.log(p) - 1.0)
         return gp
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 class KLDivergenceUnit:
     def __init__(self, eps=1e-9):
@@ -50,6 +53,9 @@ class KLDivergenceUnit:
         gq = - gy * (p / q)
         return gp, gq
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class SymmetricKLDivergenceUnit:
     def __init__(self, eps=1e-9):
         pass  # Function.__init__ is not needed in ufiesia
@@ -71,6 +77,9 @@ class SymmetricKLDivergenceUnit:
         gp = 0.5 * gy * (np.log(p / q) + 1 - q / p)
         gq = 0.5 * gy * (np.log(q / p) + 1 - p / q)
         return gp, gq
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class JSDivergenceUnit:
     def __init__(self, log_base='e', eps=1e-9):
@@ -98,6 +107,9 @@ class JSDivergenceUnit:
         gq = 0.5 * gy * self.log(q / m)
         return gp, gq
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class EntropyDivergence:
     """ エントロピーの平均の隔たり """
     def __init__(self, axis1=-1, axis2=(0,2), keepdims=True, eps=1e-9):
@@ -124,6 +136,9 @@ class EntropyDivergence:
         ga = self.mean.backward(ge * self.Tk)
         ga = self.unit.backward(ga)
         return ga
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class EntropyDivergence2:
     """ エントロピーの平均の隔たり """
@@ -161,6 +176,9 @@ class EntropyDivergence2:
         ga = self.mean.backward(ga * self.Tk)
         ga = self.unit.backward(ga)
         return ga
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
 class PairRoundRobin:
@@ -276,6 +294,9 @@ class PairDivergence:
 
         return ga
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class KLDivergence(PairDivergence):
     def __init__(self, **kwargs):
         symmetric = kwargs.pop('symmetric', False)
@@ -323,6 +344,9 @@ class MeanVarDeviation:
         ges = self.var.backward(gsigma)
         gx = self.beta1*gem + self.beta2*ges
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 class MeanStdDeviation:
     """ 平均と標準偏差をtargetに近づくようにする関数 """
@@ -352,6 +376,9 @@ class MeanStdDeviation:
         ges = self.std.backward(gsigma)
         gx = self.beta1*gem + self.beta2*ges
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 
 class PairwiseGap:
@@ -380,6 +407,9 @@ class PairwiseGap:
         gx *= self.sign
         gx = self.take_pair.backward(gx, -gx)
         return self.beta * gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
    
 class AttentionRegularizer:
@@ -571,4 +601,7 @@ class AttentionRegularizer:
         self.iter += 1
 
         return ga
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 

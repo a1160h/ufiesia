@@ -482,6 +482,9 @@ class LinearLayer:
 
     def accommodate(self):
         self.parameters.accommodate()
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
             
 #### ニューロンの基本機能 ##############################################
 class LinearLayerCrossEntropy_bkup(LinearLayer):
@@ -1088,6 +1091,9 @@ class BaseLayer:
 
     def get_parameter_size(self):    
         raise Exception('Invalid configuration')
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 class PrePhase:
     def __init__(self, layer=None, **kwargs):
@@ -1148,6 +1154,9 @@ class PrePhase:
     def update(self, eta=0.001, **kwargs):
         if self.Norm:
             self.Norm.update(eta=eta, **kwargs)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class PostPhase:  
     def __init__(self, layer=None, **kwargs):
@@ -1221,6 +1230,9 @@ class PostPhase:
         if self.Norm:
             grad_y = self.Norm.backward(grad_y, flush=flush) # バッチor層ノーマライゼーション
         return grad_y, grad_r
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 #### 基本的な Neuron層 ##############################################
 # m:上流のニューロン数、n:自身のニューロン数、activate:活性化関数、optimize:最適化、
@@ -1971,6 +1983,9 @@ class Pooling1dLayer:
         grad_x = grad_x.reshape(self.x.shape)
         return grad_x
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 ### 逆プーリング層 ####################################################
 class UnPooling1dLayer:  
     # B:バッチサイズ, C:入力チャンネル数, Iw:入力幅
@@ -2039,6 +2054,9 @@ class UnPooling1dLayer:
         grad_x, _ = self.pooling(grad_y)
         grad_x = grad_x.reshape(self.x.shape)
         return grad_x
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class Pooling1d:  
     def __init__(self, pool, Ow, method):
@@ -2158,6 +2176,9 @@ class Pooling2dLayer:
         grad_x = grad_x.reshape(self.x.shape)
         return grad_x
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class PoolingLayer(Pooling2dLayer):
     pass
 
@@ -2241,6 +2262,9 @@ class UnPooling2dLayer:
         grad_x = grad_x.reshape(self.x.shape)
         return grad_x
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class UnPoolingLayer(UnPooling2dLayer):
     pass
 
@@ -2309,6 +2333,9 @@ class GlobalAveragePooling:
         grad_x = grad_y / (Ih*Iw)
         grad_x = np.broadcast_to(grad_x.reshape(B, C, 1, 1), (B, C, Ih, Iw))
         return grad_x
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 ### 2次元補完層 ############################################################
 class Interpolate2d:
@@ -2402,6 +2429,9 @@ class Interpolate2d:
 
     def backward(self, gy):
         return self.impl.backward(gy)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class Interpolate2dLayer(Interpolate2d):
     def forward(self, x, *args, **kwargs):
@@ -2918,6 +2948,9 @@ class LatentSampling:
 
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 
 class LatentSampling_bkup:
@@ -2993,6 +3026,9 @@ class LatentSampling_bkup:
         gx = np.concatenate((gmu, glog_var), axis=self.axis)
 
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 # -- 潜在変数をサンプリングする層 -- 2023.07.17
 class LatentSamplingZ:
@@ -3036,6 +3072,9 @@ class MuVarSampling:
         glog_var = 0.5 * gz * epsilon * np.exp(log_var/2)
         return gmu, glog_var
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class MuVarSampling2:
     """ mu, log_var, epsilonのすべてが位置変数のサンプリング """
     def forward(self, mu, log_var, epsilon):
@@ -3050,6 +3089,9 @@ class MuVarSampling2:
         #glog_var = 0.5 * gz * epsilon * np.exp(log_var/2)
         glog_var = 0.5 * gepsilon * epsilon
         return gmu, glog_var, gepsilon
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class KullbackLeiblerDivergenceNormal:
     """
@@ -3158,6 +3200,9 @@ class KullbackLeiblerDivergenceNormal:
         else:
             raise ValueError(f"Unknown KLD mode: {self.mode}")
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class KullbackLeiblerDivergenceNormalBasic:
     """ 標準正規分布に対する任意の正規分布のKLDの解析解 """
     def forward(self, mu, log_var):
@@ -3170,6 +3215,9 @@ class KullbackLeiblerDivergenceNormalBasic:
         gmu = gkll * mu
         glog_var = gkll * (-0.5) * (1 - np.exp(log_var))
         return gmu/len(mu), glog_var/len(log_var)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class KullbackLeiblerDivergenceNormal2(KullbackLeiblerDivergenceNormalBasic):
     pass
@@ -3198,6 +3246,9 @@ class MutualInformationLoss:
         dmu = gmil * ((z - mu) / var)
         dlog_var = gmil * 0.5 * ((z - mu)**2 / var - 1)
         return dz/len(z), dmu/len(mu), dlog_var/len(log_var)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class MutualInformationLoss2(MutualInformationLoss):
     pass
@@ -3554,6 +3605,9 @@ class RnnBaseLayer:
     def init_parameter(self):    
         raise Exception('Invalid configuration')
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 #### 時系列データをまとめて処理するN層(Truncated BPTT方式) ##################
 """
  m:Vector_size(入力数)、n:hidden_size(ニューロン数)
@@ -3850,6 +3904,9 @@ class Embedding:
         x = self.x
         gx = gy if self.mask is None else gy * self.mask
         self.parameters.set_gradient(x, gx, flush=flush)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
             
 
 class LowRankEmbedding:    
@@ -3886,6 +3943,9 @@ class LowRankEmbedding:
     def accommodate(self):
         self.embed.config = (self.config[0], self.config[2]) # config変更をembedに反映
         self.embed.accommodate()
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
         
@@ -4143,6 +4203,9 @@ class Unpatchfy:
     def update(self, eta=0.001, **kwargs):
         self.linear.update(eta=eta, **kwargs)
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class RotaryTransform:
     def __init__(self, cos, sin):
         pass  # Function.__init__ is not needed in ufiesia
@@ -4168,6 +4231,9 @@ class RotaryTransform:
         gx[..., 0::2] =  gy0 * cos + gy1 * sin
         gx[..., 1::2] = -gy0 * sin + gy1 * cos
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class RotaryTransformHalf:
     def __init__(self, cos, sin):
@@ -4196,6 +4262,9 @@ class RotaryTransformHalf:
         gx[..., :d] =  gy0 * cos + gy1 * sin
         gx[..., d:] = -gy0 * sin + gy1 * cos
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 class RoPE:
     """
@@ -4265,6 +4334,9 @@ class RoPE:
         grad_q = self.rotateq.backward(grad_q)
         grad_k = self.rotatek.backward(grad_k)
         return grad_q, grad_k
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
 class RoPE_bkup:
@@ -4372,6 +4444,9 @@ class RoPE_bkup:
         grad_k = self._rotate_backward(grad_k, cos, sin)
 
         return grad_q, grad_k
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
 
@@ -4548,6 +4623,9 @@ class AttentionUnit_bkup:
         gv = gv.transpose(0,2,1,3).reshape(B,Tv,Cv) # (B,hv,Tv,Hv)->(B,Tv,Cv)
         return gq, gk, gv
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 class AttentionCore:
     """ Attention演算とその微分（入出力は B,h,T,H） """
@@ -4674,6 +4752,9 @@ class AttentionCore:
 
 
         return gq, gk, gv
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
 class StatelessSoftmax:
@@ -5150,6 +5231,9 @@ class SimpleAttentionLayer:
         grad_x = grad_k + grad_v          # keyとvalueに同じものを与えたことに対応
         return grad_x[:, 0, :, :], grad_q[:, 0, :, :] # ヘッド軸を除去
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 class KVCache:
     """K, Vを時系列方向に蓄積する配列管理機構。
@@ -5365,6 +5449,9 @@ class SelfAttention:
     def entropy(self):
         return self.attention.entropy
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 class MultiHeadSelfAttention(SelfAttention):
     """ multiple heads of self_attention in parallel """
@@ -5485,6 +5572,9 @@ class MultiHeadSelfAttention2:
         e_rng = np.max(e_head) - np.min(e_head)
         return e_std, e_rng
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class SpatialSelfAttention:
     """ 画像データを処理するAttention機構 """
     def __init__(self, n_head=1, scale=1.0, **kwargs):
@@ -5514,6 +5604,9 @@ class SpatialSelfAttention:
 
     def update(self, eta=0.001, **kwargs):
         self.attention.update(eta=eta, **kwargs)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class ParametersForContextualSelfAttention:
     """
@@ -5678,6 +5771,9 @@ class ContextualSelfAttention:
         gx = gxk + gxv
 
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 
 class ContextualSelfAttentionZ1(ContextualSelfAttention):
@@ -5969,6 +6065,9 @@ class Dropout:
 
         return gx                       # inplaceの場合にはgy更新で返り値不要 
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 #### ドロップアウト ###############################################　
 class Dropout2:
@@ -5998,6 +6097,9 @@ class Dropout2:
         gx = gy if self.inplace else gy.copy() # inplaceではgxはgyと同一
         gx *= self.dropout_mx           # 順伝播時の情報を使う
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class StatelessDropout:
     """ QueryChunkAttention用のDropout """ 
@@ -6071,6 +6173,9 @@ class Capture:
         if x.ndim==2:
             grad_x = grad_x.reshape(B, n)
         return grad_x
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 def set_axis_and_shape(shape, axis, exclude=False):
     """ shapeとaxisからexcludeに従い、新たな形状とそこから外れる軸を得る """
@@ -6230,6 +6335,9 @@ class Normalization:
         gx = gx0 + gx1 + gx2
         return gx * (1 - self.mask) + gy * self.mask
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 #### スケーリングとバイアスを適用するクラス ###############################
 class ScaleAndBias:
     def __init__(self, axis=None, exclude=False, **kwargs):
@@ -6276,6 +6384,9 @@ class ScaleAndBias:
             self.init_parameters(x.shape)
         return self.gamma * x + self.beta
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 #### スカラ値によるスケーリングを適用するクラス ###############################
 class ScalarScale:
     def __init__(self, **kwargs):
@@ -6303,6 +6414,9 @@ class ScalarScale:
         gx = gy * self.gamma
         return gx 
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class FixedScale:
     def __init__(self, scale=1.0):
         pass  # Function.__init__ is not needed in ufiesia
@@ -6313,6 +6427,9 @@ class FixedScale:
 
     def backward(self, gy):
         return gy * self.scale
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 #### 正規化の汎用ベース #### 
 class GeneralNormalizationBase:
@@ -6437,6 +6554,9 @@ class GeneralNormalizationBase:
         gx += z * (gsigma / n)
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 #### 正規化の汎用ベース #### 
 class GeneralNormalizationBase2:
@@ -6474,6 +6594,9 @@ class GeneralNormalizationBase2:
             gx = gy # gyをインプレース更新
         gx = self.normalization.backward(gx)   
         return gx 
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class BatchNormalization(GeneralNormalizationBase):
     def __init__(self, scale_and_bias=False, inplace=False, **kwargs):
@@ -6692,6 +6815,9 @@ class RootMeanSquareNormalization:
             gx = gx.astype(Config.dtype, copy=False)
 
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 class RMSNormalization(RootMeanSquareNormalization):
     def __init__(self, axis=-1, scale_and_bias=False, inplace=False, **kwargs):
@@ -6816,6 +6942,9 @@ class LayerNormalization_bkup:
         gx = self.normalization.backward(gy)   
         return gx 
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 #### バッチノーマライゼーションの関数 ###############################
 class batch_normalization2:
     def __init__(self, *n):
@@ -6880,6 +7009,9 @@ class batch_normalization2:
         gz_sum = np.sum(gz, axis=0, keepdims=True)
         gx   = gz - (gz_sum * iN)
         return gx 
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
         #return gx * (1 - mask) + gy * mask # BN非対象の場合にはgyを直にgxに伝播
 
 #### L2ノーマライゼーションの関数 ###############################
@@ -6910,6 +7042,9 @@ class L2Normalize:
         gx = gx0 + gx1
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 ### 平坦化 #####################################################
 class Flatten:
@@ -6927,6 +7062,9 @@ class Flatten:
             return gy.reshape(*self.x_shape)
         else:
             return np.ones(self.x_shape, dtype=Config.dtype)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
         
 ### 平均 #######################################################
 class Mean:
@@ -6955,6 +7093,9 @@ class Mean:
         gx = (1/n) * gy.reshape(gy_shape)
         gx = np.broadcast_to(gx, self.x_shape)
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 # BaseLayerのカテゴリ辞書の登録
 #BaseLayer.resolve_categories(globals())

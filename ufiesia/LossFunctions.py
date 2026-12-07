@@ -245,6 +245,9 @@ class MeanStdDeviation:
         ges = self.std.backward(gsigma)
         gx = self.beta1*gem + self.beta2*ges
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 class PairwiseGap:
     """ 末尾の軸のデータの並びの中の各ペアの差分をgapに近づける損失関数 """
@@ -286,6 +289,9 @@ class PairwiseGap:
         scale = gl * (2 / (n * (n - 1))) / batch_size
         return self.beta * dx * scale
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 class PairwiseGap_bkup:
     """ 複数要素の中の各ペアの差分をgapに近づける損失関数 """
@@ -310,6 +316,9 @@ class PairwiseGap_bkup:
         sign = np.sign(self.diffs)
         grad = gy * (2 / (n * (n - 1))) * np.sum(self.gap_error * sign, axis=1)
         return self.beta * grad
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class KullbackLeiblerDivergence():
     def forward(self, mu, log_var):

@@ -1,5 +1,5 @@
 # Functions 順伝播逆伝播双方に対応した関数
-# 20261203 A.Inoue
+# 20261207 A.Inoue
 
 from ufiesia.Config import *
 from ufiesia import safe_np as snp
@@ -12,6 +12,9 @@ class Assign:
 
     def backward(self, gy):
         return assign(gy)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 def assign(x):
     return Assign().forward(x)
@@ -32,6 +35,9 @@ class Branch:
             self.gx = np.zeros_like(x)
         self.gx += gy             
         return self.gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 def bracch(x):
     return Branch().forward(x)
@@ -42,6 +48,9 @@ class Neg:
 
     def backward(self, gy):
         return -gy 
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def neg(x):
     return Neg().forward(x)
@@ -62,6 +71,9 @@ class Pow:
         gx = gy * c * x ** (c - 1)
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def pow(x, c):
     return Pow(c).forward(x)
 
@@ -75,6 +87,9 @@ class Square:
         x = self.x
         gx = gy * 2 * x 
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 def square(x):
     return Square().forward(x)
@@ -89,6 +104,9 @@ class Sqrt:
         y = self.y
         gx = gy * 0.5 / (y + 1e-12) # gy * 0.5 * self.x ** (-0.5) 
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 def sqrt(x):
     return Sqrt().forward(x)
@@ -112,6 +130,9 @@ class Exp:
         y = self.y
         gx = gy * self.log_of_base * y
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def exp(x, a=None):
     return Exp(a).forward(x)
@@ -139,6 +160,9 @@ class Log:
         gx = gy / (x * self.log_of_base)
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def log(x, a=None): 
     return Log(a).forward(x) 
 
@@ -152,6 +176,9 @@ class Abs:
         x = self.x
         gx = gy * ((x >= 0) * 2 - 1)
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def abs(x):
     return Abs().forward(x)
@@ -167,6 +194,9 @@ class Sin:
         gx = gy * cos(x)
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def sin(x):
     return Sin().forward(x)
 
@@ -181,44 +211,24 @@ class Cos:
         gx = gy * - sin(x)
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def cos(x):
     return Cos().forward(x)
 
 class Erf:
     """ 誤差関数(ガウスの誤差関数) """
-    def __init__(self):
-        if np.__name__ == 'cupy':
-            from cupyx.scipy.special import erf
-            self.erf = erf
-        else:
-            try:
-                from scipy.special import erf
-                self.erf = erf
-            except ImportError:
-                self.erf = self.AbramowitzStegun
-
-    @staticmethod
-    def AbramowitzStegun(x):
-        a1 = 0.254829592
-        a2 = -0.284496736
-        a3 = 1.421413741
-        a4 = -1.453152027
-        a5 = 1.061405429
-        p  = 0.3275911
-        sign = np.sign(x)
-        ax = np.abs(x)
-        t = 1.0 / (1.0 + p * ax)
-        poly = (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t
-        y = 1.0 - poly * np.exp(-ax * ax)
-        return sign * y
-
     def forward(self, x):
         self.x = x
-        return self.erf(x)
+        return snp.erf(x)
 
     def backward(self, gy):
         x = self.x
         return gy * (2.0 / np.sqrt(np.pi)) * np.exp(-x * x)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class Add:
     def forward(self, x0, x1):
@@ -234,6 +244,9 @@ class Add:
         gx0 = gy if y_shape==x0_shape else SumTo(x0_shape).forward(gy)
         gx1 = gy if y_shape==x1_shape else SumTo(x1_shape).forward(gy)
         return gx0, gx1
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def add(x0, x1):
     return Add().forward(x0, x1)
@@ -252,6 +265,9 @@ class Sub:
         gx0 =  gy         if y_shape==x0_shape else SumTo(x0_shape).forward(gy)
         gx1 = -gy         if y_shape==x1_shape else SumTo(x1_shape).forward(-gy)
         return gx0, gx1
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def sub(x0, x1):
     return Sub().forward(x0, x1)
@@ -275,6 +291,9 @@ class Mul:
         gx0 = gx0 if y_shape==x0_shape else SumTo(x0_shape).forward(gx0)
         gx1 = gx1 if y_shape==x1_shape else SumTo(x1_shape).forward(gx1)
         return gx0, gx1
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
     
 def mul(x0, x1):
     return Mul().forward(x0, x1)
@@ -295,6 +314,9 @@ class Div:
         gx0 = gx0 if y_shape==x0_shape else SumTo(x0_shape).forward(gx0)
         gx1 = gx1 if y_shape==x1_shape else SumTo(x1_shape).forward(gx1)
         return gx0, gx1
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def div(x0, x1):
     return Div().forward(x0, x1)
@@ -342,6 +364,9 @@ class SumTo:
         gx = np.broadcast_to(gx, x.shape)       # それから所望のbroadcast
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def sum_to(x, shape):
     return SumTo(shape).forward(x)
 
@@ -359,6 +384,9 @@ class BroadcastTo:
         x = self.x
         gx = sum_to(gy, np.shape(x))
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def broadcast_to(x, shape):
     return BroadcastTo(shape).forward(x)
@@ -410,6 +438,9 @@ class SumMeanVar:
         gy = np.reshape(gy, self.gy_shape)         # gyは次元を合わせる
         gy = np.broadcast_to(gy, x_shape)          # 畳まれた分をbroadcastして元に戻す
         return gy
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
 class Sum(SumMeanVar):
@@ -582,6 +613,9 @@ class SumVariadicCore:
         gxs = (gy,) * self.reduction
         return gxs
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class SumVariadic(VariadicBase):
     def __init__(self):
         super().__init__()
@@ -621,6 +655,9 @@ class MaxMin:
         gx = gy * self.cond                      # yに抽出されたところにgyを入れる
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Max(MaxMin):
     """ 最大値を抽出 """
     def forward(self, x):
@@ -651,6 +688,9 @@ class GetItem:
         gx = np.zeros_like(x, dtype=Config.dtype)
         np.add.at(gx, self.slices, gy)
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def getitem(x, slices):
     f = GetItem(slices)
@@ -694,6 +734,9 @@ class TopKprimitive:
             gy, self.indices, output_shape=x.shape, axis=self.axis,
         )
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class TopK:
     """
@@ -739,6 +782,9 @@ class Transpose_bkup:
         gx = np.transpose(gy, axes.tolist())   # cupy対応 
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Transpose:
     def __init__(self, *axes): # axesがタプルでなくても対応
         pass  # Function.__init__ is not needed in ufiesia
@@ -760,6 +806,9 @@ class Transpose:
         axes = np.argsort(np.array(self.axes)) # cupy対応
         gx = np.transpose(gy, axes.tolist())   # cupy対応 
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def transpose(x, *axes):
     return Transpose(*axes).forward(x)
@@ -785,6 +834,9 @@ class Reshape_bkup:
         gx = np.reshape(gy, np.shape(x))
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Reshape:
     def __init__(self, *shape):
         pass  # Function.__init__ is not needed in ufiesia
@@ -803,6 +855,9 @@ class Reshape:
         x = self.x
         return np.reshape(gy, np.shape(x))
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def reshape(x, *shape):
     return Reshape(*shape).forward(x)
 
@@ -817,6 +872,9 @@ class Dot:
         gx0 = np.dot(gy, x1.T)
         gx1 = np.dot(x0.T, gy)
         return gx0, gx1
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
      
 def dot(x0, x1):
     return Dot().forward(x0, x1)
@@ -836,6 +894,9 @@ class MatMul:
         gx0 = snp.matmul(gy, x1T)
         gx1 = snp.matmul(x0T, gy)
         return gx0, gx1
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
      
 def matmul(x0, x1):
     return MatMul().forward(x0, x1)
@@ -878,6 +939,9 @@ class DotLinear:
             gb = None
         return gx, gw, gb
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class HadamardLinear:
     def forward(self, x, w, b):
         self.x, self.w, self.b = x, w, b
@@ -898,6 +962,9 @@ class HadamardLinear:
         gw = gy * x
         gb = gy if gy.shape==b.shape else SumTo(b.shape).forward(gy)
         return gx, gw, gb
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
      
 class MatMulLinear:
     """ ニューラルネットワークで使う時系列データなど入力次元数3の重み付け和 """
@@ -926,6 +993,9 @@ class MatMulLinear:
             gb = None
         return gx, gw, gb
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class MatMulLinear_bkup:
     """ ニューラルネットワークで使う時系列データなど入力次元数大の重み付け和 """
     def __init__(self, bias=True):
@@ -951,6 +1021,9 @@ class MatMulLinear_bkup:
             gb = None
         return gx, gw, gb
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class DualDotLinear:
     """ ニューラルネットワークで使う２重の重み付け和 """
     def __init__(self, bias=True):
@@ -975,6 +1048,9 @@ class DualDotLinear:
         else:
             gb = None
         return gx, gr, gw, gv, gb
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class ScaleDotLinear:
     """ ニューラルネットワークで使う基本の重み付け和、ReParameterization対応 """
@@ -1017,6 +1093,9 @@ class ScaleDotLinear:
 
         return gx, gw, gb, gg
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Flatten:
     """ 軸0はバッチとし、それ以下の軸を平坦化 """
     def forward(self, x):
@@ -1027,6 +1106,9 @@ class Flatten:
     def backward(self, gy):
         #return gy.reshape(*self.x_shape)
         return np.reshape(gy, self.x_shape)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
         
 class Normalize:
     """ 平均0標準偏差1にする標準化(正規化の一種) """
@@ -1072,6 +1154,9 @@ class Normalize:
         gx = gx0 + gx1 + gx2
         return gx * (1 - self.mask) + gy * self.mask
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class NormalizeSimple:
     """ 平均0標準偏差1にする標準化(正規化の一種) """
     def __init__(self, axis=None, eps=1e-12):
@@ -1107,6 +1192,9 @@ class NormalizeSimple:
         gx2 = gsigma * y / n   # dvar * dvar_gx = (gsigma * 0.5 / sigma) * ((2/n) * (x - mu))
         return gx0 + gx1 + gx2
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Normalize_bkup:
     """ 平均0標準偏差1にする標準化(正規化の一種) """
     def __init__(self, axis=None):
@@ -1131,6 +1219,9 @@ class Normalize_bkup:
         gx = gx0 + gx1 + gx2
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Standardize(Normalize):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1152,6 +1243,9 @@ class L2Normalize:
         gx1 = self.root_sum_square.backward(gl2n)
         gx = gx0 + gx1
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class Normalize_bkup:
     """ 平均0標準偏差1にする標準化(正規化の一種) """
@@ -1179,6 +1273,9 @@ class Normalize_bkup:
         gx = gz - (gz_sum * iN)
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class L2Normalize_bkup:
     """ L2ノーマライゼーション """
     def __init__(self, axis=None):
@@ -1198,6 +1295,9 @@ class L2Normalize_bkup:
         l2n = self.l2n
         gx = gy * (1 - x * x.sum(axis=self.axis, keepdims=True) / l2n**2) / l2n
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
 class Concatenate:
@@ -1226,6 +1326,9 @@ class Concatenate:
 
         return tuple(np.split(gy, sections, axis=axis))
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def concatenate(xs, axis=0):
     return Concatenate(axis).forward(*xs)
 
@@ -1250,6 +1353,9 @@ class Split:
     def backward(self, *gys):
         return np.concatenate(gys, axis=self.axis)
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def split(x, indices_or_sections, axis=0):
     return Split(indices_or_sections, axis).forward(x)
 
@@ -1266,6 +1372,9 @@ class Stack:
     def backward(self, gy):
         return tuple(np.moveaxis(gy, self.axis, 0))
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def stack(xs, axis=0):
     return Stack(axis).forward(*xs)
 
@@ -1281,6 +1390,9 @@ class Unstack:
 
     def backward(self, *gys):
         return np.stack(gys, axis=self.axis)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def unstack(x, axis=0):
     return Unstack(axis).forward(x)
@@ -1343,6 +1455,9 @@ class TakeAlongAxis:
             np.add.at(gx, index, gy)
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def take_along_axis(x, indices, axis=-1):
     return TakeAlongAxis(indices, axis).forward(x)
 
@@ -1396,6 +1511,9 @@ class ScatterAddAlongAxis:
         gx = np.take_along_axis(gy, indices, axis=self.axis)
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 def scatter_add_along_axis(x, indices, output_shape, axis=-1):
     return ScatterAddAlongAxis(indices, output_shape, axis).forward(x)
@@ -1427,6 +1545,9 @@ class Tile:
         for ax in self.reps:                      # repsの軸ごとに
             gx = np.sum(gx, axis=self.x_ndim) 
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def tile(x, reps):
     return Tile(reps).forward(x)
@@ -1475,6 +1596,9 @@ class Pairwise:
         gx = gxp + gxq
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Pairwise_bkup:
     """ 指定された軸に従ってペアを作る """
     def __init__(self, axis=-1, broadcast=True, diagonal_mask=True):
@@ -1503,6 +1627,9 @@ class Pairwise_bkup:
         gx = gxp + gxq
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class UpperTriangle:
     def __init__(self, k=0):
         pass  # Function.__init__ is not needed in ufiesia
@@ -1527,6 +1654,9 @@ class UpperTriangle:
         gx = np.zeros(x.shape, dtype=gy.dtype)
         gx[..., self.mask] = gy
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class Take:
     def __init__(self, axis, indices):
@@ -1555,6 +1685,9 @@ class Take:
                    np.moveaxis(gy_trans, axis, 0))
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Permutations:
     " 多次元配列からaxisの指定する軸で順列を作る "
     def __init__(self, axis, n=None, r=2):
@@ -1577,6 +1710,9 @@ class Permutations:
     def backward(self, gy):
         return self.take.backward(gy)
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Combinations:
     " 多次元配列からaxisの指定する軸で組合せを作る "
     def __init__(self, axis, n=None, r=2):
@@ -1598,6 +1734,9 @@ class Combinations:
 
     def backward(self, gy):
         return self.take.backward(gy)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class TakePair:
     " 多次元配列からaxisの指定する軸で順列組合わせのペアを作る "
@@ -1632,6 +1771,9 @@ class TakePair:
         gy = np.stack([gy0, gy1], axis=self.axis+1)       
         gx = self.take.backward(gy)
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
 class TakePair2:
@@ -1668,6 +1810,9 @@ class TakePair2:
         gx2 = self.take2.backward(gy2)
         return gx1 + gx2
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 
 ############################################ 
 # 以下、__forward__のみの定義 
@@ -1681,12 +1826,18 @@ class Step:
     def forward(self, x):
         return np.where(x <= self.c, 0, 1)
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def step(x, c=0):
     return Step(c).forward(x)
 
 class Equal:
     def forward(self, x0, x1):
         return x0 == x1
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def equal(x0, x1):
     return Equal().forward(x0, x1)
@@ -1695,12 +1846,18 @@ class GreaterThan:
     def forward(self, x0, x1):
         return x0 > x1
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def greater_than(x0, x1):
     return GreaterThan().forward(x0, x1)
 
 class GreaterThanOrEqual:
     def forward(self, x0, x1):
         return x0 >= x1
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def greater_than_or_equal(x0, x1):
     return GreaterThanOrEqual().forward(x0, x1)
@@ -1709,12 +1866,18 @@ class LessThan:
     def forward(self, x0, x1):
         return x0 < x1
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 def less_than(x0, x1):
     return LessThan().forward(x0, x1)
 
 class LessThanOrEqual:
     def forward(self, x0, x1):
         return x0 <= x1
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 def less_than_or_equal(x0, x1):
     return LessThanOrEqual().forward(x0, x1)
@@ -1728,6 +1891,9 @@ class Argmax:
     def forward(self, x):
         return np.argmax(x, axis=self.axis, keepdims=self.keepdims)
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Argmin:
     def __init__(self, axis=None, keepdims=False):
         pass  # Function.__init__ is not needed in ufiesia
@@ -1737,6 +1903,9 @@ class Argmin:
     def forward(self, x):
         return np.argmin(x, axis=self.axis, keepdims=self.keepdims)
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Argsort:
     def __init__(self, axis=None):
         pass  # Function.__init__ is not needed in ufiesia
@@ -1744,6 +1913,9 @@ class Argsort:
 
     def forward(self, x):
         return np.argsort(x, axis=self.axis)
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 ############################################ 
 # 以下、Activatorsから仮移植 
@@ -1761,6 +1933,9 @@ class Sigmoid:
         gx = y * (1 - y) * gy
         return gx
 
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
+
 class Tanh:
     def forward(self, x):
         y = np.tanh(x)
@@ -1771,6 +1946,9 @@ class Tanh:
         y = self.y
         gx = gy * (1 - y * y)
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 class Softmax:
     def forward(self, x):
@@ -1787,6 +1965,9 @@ class Softmax:
         sumgx = np.sum(gx, axis=-1, keepdims=True)
         gx -= y * sumgx
         return gx
+
+    def __call__(self, *args, **kwargs):
+        return self.forward(*args, **kwargs)
 
 
 #######################################################

@@ -8,6 +8,41 @@ from ufiesia.Config import *
 # ここでは数値演算のみを定義し、自動微分機構は持たせない。
 # 順伝播・逆伝播の定義はFunctionsやActivatorsなどで行う。
 
+def erf(x):
+    """誤差関数。backend の差異を吸収し、浮動小数点入力の dtype を維持する。"""
+    x = np.asarray(x)
+    dtype = x.dtype
+    lowp = dtype.name in ('float16', 'bfloat16')
+    v = x.astype('float32') if lowp else x
+    if np.__name__ == 'cupy':
+        from cupyx.scipy.special import erf as backend_erf
+        y = backend_erf(v)
+    else:
+        try:
+            from scipy.special import erf as backend_erf
+        except ImportError:
+            y = _erf_approx(v)
+        else:
+            y = backend_erf(v)
+    if dtype.kind == 'f' or lowp:
+        y = y.astype(dtype, copy=False)
+    return y
+
+
+def _erf_approx(x):
+    # Abramowitz–Stegun approximation (SciPy がない NumPy 環境)
+    a1 = 0.254829592
+    a2 = -0.284496736
+    a3 = 1.421413741
+    a4 = -1.453152027
+    a5 = 1.061405429
+    p  = 0.3275911
+    ax = np.abs(x)
+    t = 1.0 / (1.0 + p * ax)
+    poly = (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t
+    return np.sign(x) * (1.0 - poly * np.exp(-ax * ax))
+
+
 def sigmoid(x):
     # expの引数を常に0以下にすることでオーバーフローを防止
     # np.whereによる型昇格の対応
