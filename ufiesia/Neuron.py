@@ -1,5 +1,5 @@
 # Neuron
-# 20261204 A.Inoue
+# 20261207 A.Inoue
 
 import copy
 import warnings
@@ -4574,7 +4574,8 @@ class AttentionCore:
         self.mask = None # 無効トークンのマスク
         self.offset = None # Kの開始位置に対するQの開始位置
        
-    def forward(self, q, k, v, *, mask=None, offset=0, **kwargs):
+    def forward(self, q, k, v, *, mask=None, offset=0, use_regularizer=True, **kwargs):
+        self.use_regularizer = use_regularizer and self.regularizer is not None
         self.q, self.k, self.v = q, k, v
         B, hq,Tq,Hq = q.shape
         Bk,hk,Tk,Hk = k.shape
@@ -4619,8 +4620,10 @@ class AttentionCore:
        
         a = self.softmax.forward(a)
         
-        if self.regularizer is not None: 
+        if self.use_regularizer:
             self.loss = self.regularizer.forward(a)
+        else:
+            self.loss = 0
 
         self.iter += 1 
 
@@ -4650,7 +4653,7 @@ class AttentionCore:
  
         ga = self.DO.backward(ga)
 
-        if self.regularizer is not None:          
+        if self.use_regularizer:
             ga2 = self.regularizer.backward()
             ga += ga2                 # 勾配加算率はregularizer側に設定
         
@@ -4936,7 +4939,8 @@ class QueryChunkAttentionCore(AttentionCore):
         self.softmax = StatelessSoftmax(temperature=temperature)
         self.DO = StatelessDropout()
        
-    def forward(self, q, k, v, *, mask=None, offset=0, **kwargs):
+    def forward(self, q, k, v, *, mask=None, offset=0, use_regularizer=True, **kwargs):
+        self.use_regularizer = use_regularizer and self.regularizer is not None
         self.q, self.k, self.v = q, k, v
         B, hq,Tq,Hq = q.shape
         Bk,hk,Tk,Hk = k.shape
@@ -4980,7 +4984,7 @@ class QueryChunkAttentionCore(AttentionCore):
         self.dropout = dropout
         self.dropout_mx = dropout_mx
 
-        if self.regularizer is not None:
+        if self.use_regularizer:
             a_soft = np.empty((B,hq,Tq,Tk), dtype=Config.dtype)
         else:
             a_soft = None
@@ -5004,7 +5008,7 @@ class QueryChunkAttentionCore(AttentionCore):
 
             a_soft_chunk = self.softmax.forward(a_chunk)
 
-            if self.regularizer is not None:
+            if self.use_regularizer:
                 a_soft[:,:,i:j,:] = a_soft_chunk
 
             if dropout > 0:
@@ -5020,8 +5024,10 @@ class QueryChunkAttentionCore(AttentionCore):
 
             y[:,:,i:j,:] = y_chunk
 
-        if self.regularizer is not None:
+        if self.use_regularizer:
             self.loss = self.regularizer.forward(a_soft)
+        else:
+            self.loss = 0
 
         self.iter += 1
         return y                                      # (B,hq,Tq,Hv)
@@ -5046,7 +5052,7 @@ class QueryChunkAttentionCore(AttentionCore):
         gv = np.zeros_like(v)
 
         ga2 = None
-        if self.regularizer is not None:
+        if self.use_regularizer:
             ga2 = self.regularizer.backward()
             if getattr(ga2, 'ndim', 0) == 0:
                 ga2 = None
