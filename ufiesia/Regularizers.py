@@ -20,7 +20,7 @@ class EntropyUnit:
         entropy = - p * np.log(p)
         return entropy  
 
-    def backward(self, ge):
+    def backward(self, ge=1):
         p = self.p
         eps = self.eps
         p = np.clip(p, eps, 1.0)
@@ -44,7 +44,7 @@ class KLDivergenceUnit:
         kld = p * np.log(p / q)
         return kld
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         p, q = self.p, self.q
         eps = self.eps
         p = np.clip(p, eps, 1.0)
@@ -69,7 +69,7 @@ class SymmetricKLDivergenceUnit:
         kld = p * np.log(p / q) + q * np.log(q / p)
         return 0.5 * kld 
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         p, q = self.p, self.q
         eps = self.eps
         p = np.clip(p, eps, 1.0)
@@ -97,7 +97,7 @@ class JSDivergenceUnit:
         klq = q * self.log(q / m)
         return 0.5 * (klp + klq)
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         p, q = self.p, self.q
         eps = self.eps
         p = np.clip(p, eps, 1.0)
@@ -132,7 +132,7 @@ class EntropyDivergence:
         entropy = self.mean.forward(entropy) * self.Tk # 全軸mean->末尾の軸のみsum
         return entropy
     
-    def backward(self, ge):
+    def backward(self, ge=1):
         ga = self.mean.backward(ge * self.Tk)
         ga = self.unit.backward(ga)
         return ga
@@ -168,7 +168,7 @@ class EntropyDivergence2:
             entropy = self.var.forward(entropy)
         return entropy
     
-    def backward(self, ge):
+    def backward(self, ge=1):
         if self.var is not None:
             ga = self.var.backward(ge)
         else:
@@ -337,7 +337,7 @@ class MeanVarDeviation:
         loss = self.beta1*loss_mean + self.beta2*loss_var
         return loss  
 
-    def backward(self, gl):
+    def backward(self, gl=1):
         gmu    = self.loss_func1.backward(gl)
         gsigma = self.loss_func2.backward(gl)
         gem = self.mean.backward(gmu)
@@ -369,7 +369,7 @@ class MeanStdDeviation:
         loss = self.beta1*loss_mean + self.beta2*loss_std
         return loss  
 
-    def backward(self, gl):
+    def backward(self, gl=1):
         gmu    = self.loss_func1.backward(gl)
         gsigma = self.loss_func2.backward(gl)
         gem = self.mean.backward(gmu)
@@ -402,7 +402,7 @@ class PairwiseGap:
         loss = self.square_mean.forward(self.gap_error)
         return loss
 
-    def backward(self, gl):
+    def backward(self, gl=1):
         gx = self.square_mean.backward(gl)
         gx *= self.sign
         gx = self.take_pair.backward(gx, -gx)
@@ -567,7 +567,7 @@ class AttentionRegularizer:
             setting['record'].append(setting['record_buffer'].copy())
             setting['record_seen'].clear()
 
-    def backward(self, gl):
+    def backward(self, gl=1):
         # backwardまで到達したforwardだけを学習記録として残す
         for setting in self.settings:
             self._record_result(setting)

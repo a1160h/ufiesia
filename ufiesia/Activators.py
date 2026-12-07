@@ -57,7 +57,7 @@ class Sigmoid(ActivatorBase):
         self.y = y
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         y = self.y         
         gx = y * (1 - y) * gy
         return gx
@@ -104,7 +104,7 @@ class Tanh(ActivatorBase):
         self.y = y
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         y = self.y
         gx = gy * (1 - y * y)
         return gx
@@ -118,7 +118,7 @@ class ReLU(ActivatorBase):
         y = np.maximum(x, 0)
         return y
     
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         gx = gy * (x > 0)
         return gx
@@ -147,7 +147,7 @@ class LReLU(ActivatorBase):
         y = np.maximum(x, 0) + np.minimum(x, 0) * self.c
         return y 
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         mask = x > 0
         gx = gy * (mask.astype(Config.dtype) + (~mask).astype(Config.dtype) * self.c)
@@ -166,7 +166,7 @@ class LReLU_bkup(ActivatorBase):
         y = np.where(x <= 0, self.c * x, x)
         return y #.astype(Config.dtype)
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         gx = gy * np.where(x<=0, self.c, 1)
         return gx #.astype(Config.dtype)
@@ -182,7 +182,7 @@ class ELU(ActivatorBase):
         self.y = y
         return y #.astype(Config.dtype)
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         y = self.y
         gx = gy * np.where(x<=0, (y + self.c), 1)
@@ -203,7 +203,7 @@ class Swish(ActivatorBase):
         y = x * s
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         s = snp.sigmoid(self.beta * x)
         gx = gy * (s + self.beta * x * s * (1 - s))
@@ -218,7 +218,7 @@ class Softplus(ActivatorBase):
         y = snp.softplus(x)
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x              
         gx = gy * snp.sigmoid(x)
         return gx
@@ -233,7 +233,7 @@ class Mish(ActivatorBase):
         y = x * ts
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         s = snp.sigmoid(x)
         ts = np.tanh(snp.softplus(x))
@@ -263,7 +263,7 @@ class GELU(ActivatorBase):
         x = self.x
         return gy * (2.0 / np.sqrt(np.pi)) * np.exp(-x * x)
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         z = snp.erf(x * self.inv_sqrt2)
         pdf = self.c * np.exp(-0.5 * x**2)
@@ -289,7 +289,7 @@ class GELUap(ActivatorBase):
         y = 0.5 * x * (1.0 + t)
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         u = self.c * (x + self.k * x**3)
         t = np.tanh(u)
@@ -318,7 +318,9 @@ class Softmax(ActivatorBase):
         self.y = y.astype(Config.dtype, copy=False)
         return self.y
 
-    def backward(self, gy):    # ソフトマックス本来の逆伝播
+    def backward(self, gy=1):    # ソフトマックス本来の逆伝播
+        if np.ndim(gy) == 0:
+            gy = np.broadcast_to(np.asarray(gy, dtype=Config.dtype), self.y.shape)
         y = self.y
         if self.lowp:
             y = y.astype('float32')
@@ -349,8 +351,10 @@ class Softmax2(ActivatorBase):
         self.y = y
         return y
     
-    def backward(self, gy):
+    def backward(self, gy=1):
         """Softmaxの逆伝播"""
+        if np.ndim(gy) == 0:
+            gy = np.broadcast_to(np.asarray(gy, dtype=Config.dtype), self.y.shape)
         y = self.y
         batch_size, num_classes = y.shape
         gx = np.empty_like(gy)

@@ -238,7 +238,7 @@ class MeanStdDeviation:
         loss = self.beta1*loss_mean + self.beta2*loss_std
         return loss  
 
-    def backward(self, gl):
+    def backward(self, gl=1):
         gmu    = self.loss_func1.backward(gl)
         gsigma = self.loss_func2.backward(gl)
         gem = self.mean.backward(gmu)
@@ -276,7 +276,7 @@ class PairwiseGap:
         loss = np.mean(self.gap_error ** 2) * n / (n - 1)
         return loss
 
-    def backward(self, gl):
+    def backward(self, gl=1):
         x = self.x
         n = x.shape[-1]
         sign = np.sign(self.diffs)
@@ -310,7 +310,7 @@ class PairwiseGap_bkup:
         loss = np.mean(self.gap_error**2)    # 二乗平均
         return loss
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         n = x.shape[0]
         sign = np.sign(self.diffs)

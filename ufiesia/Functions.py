@@ -29,7 +29,7 @@ class Branch:
         self.x = x
         return x.copy()
     
-    def backward(self, gy, *, flush=True):
+    def backward(self, gy=1, *, flush=True):
         x = self.x
         if self.gx is None or flush: 
             self.gx = np.zeros_like(x)
@@ -65,7 +65,7 @@ class Pow:
         y = np.power(x, self.c) # 20241019 x**c
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         c = self.c
         gx = gy * c * x ** (c - 1)
@@ -83,7 +83,7 @@ class Square:
         y = np.square(x)
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         gx = gy * 2 * x 
         return gx
@@ -100,7 +100,7 @@ class Sqrt:
         self.y = y
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         y = self.y
         gx = gy * 0.5 / (y + 1e-12) # gy * 0.5 * self.x ** (-0.5) 
         return gx
@@ -126,7 +126,7 @@ class Exp:
         self.y = y
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         y = self.y
         gx = gy * self.log_of_base * y
         return gx
@@ -155,7 +155,7 @@ class Log:
         y = np.log(x)/self.log_of_base
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         gx = gy / (x * self.log_of_base)
         return gx
@@ -189,7 +189,7 @@ class Sin:
         y = np.sin(x)
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         gx = gy * cos(x)
         return gx
@@ -206,7 +206,7 @@ class Cos:
         y = np.cos(x)
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         gx = gy * - sin(x)
         return gx
@@ -223,7 +223,7 @@ class Erf:
         self.x = x
         return snp.erf(x)
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         return gy * (2.0 / np.sqrt(np.pi)) * np.exp(-x * x)
 
@@ -429,12 +429,14 @@ class SumMeanVar:
         #print('畳まれる軸の形状の積=大きさ', n)
         self.n = n
         
-    def backward(self, gy):
+    def backward(self, gy=1):
         x = self.x
         x_shape = np.shape(x)
         if self.last_x_shape != x_shape:
             self.set_axis_and_shape(x_shape)
             self.last_x_shape = x_shape
+        if np.ndim(gy) == 0:
+            gy = np.broadcast_to(np.asarray(gy, dtype=Config.dtype), self.gy_shape)
         gy = np.reshape(gy, self.gy_shape)         # gyは次元を合わせる
         gy = np.broadcast_to(gy, x_shape)          # 畳まれた分をbroadcastして元に戻す
         return gy
@@ -460,7 +462,7 @@ class Mean(SumMeanVar):
         y = np.mean(x, axis=self.axis, keepdims=self.keepdims)
         return y
     
-    def backward(self, gy):
+    def backward(self, gy=1):
         gy = super().backward(gy)
         gx = gy * (1/self.n) 
         return gx
@@ -475,7 +477,7 @@ class Var(SumMeanVar):
         y = np.var(x, axis=self.axis, keepdims=self.keepdims)
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         gy = super().backward(gy)
         x = self.x
         mu = np.mean(x, axis=self.axis, keepdims=True)
@@ -493,7 +495,7 @@ class Std(SumMeanVar):
         self.y = y
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         gy = super().backward(gy)
         x = self.x
         y = self.y
@@ -514,7 +516,7 @@ class SquareSum(SumMeanVar):
         y = np.sum(x**2, axis=self.axis, keepdims=self.keepdims)
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         gy = super().backward(gy)
         x = self.x
         gx = gy * 2 * x
@@ -527,7 +529,7 @@ class SquareMean(SumMeanVar):
         y = np.mean(x**2, axis=self.axis, keepdims=self.keepdims)
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         gy = super().backward(gy)
         x = self.x
         gx = gy * (1/self.n) * 2 * x
@@ -542,7 +544,7 @@ class RootSumSquare(SumMeanVar):
         self.y = y
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         gy = super().backward(gy)
         x = self.x
         y = self.y
@@ -560,7 +562,7 @@ class RootMeanSquare(SumMeanVar):
         self.y = y
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         gy = super().backward(gy)
         x = self.x
         y = self.y
@@ -647,7 +649,7 @@ class MaxMin:
     def forward(self, *args, **kwargs):
         raise NotImplementedError()
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         """ 逆伝播は共通 """
         gy = gy if isinstance(gy, np.ndarray) else np.array(gy, dtype=Config.dtype) 
         gy = np.broadcast_to(gy, self.y_shape)  # 先ずはyの形状に合わせる
@@ -1928,7 +1930,7 @@ class Sigmoid:
         self.y = y
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         y = self.y         
         gx = y * (1 - y) * gy
         return gx
@@ -1942,7 +1944,7 @@ class Tanh:
         self.y = y
         return y
 
-    def backward(self, gy):
+    def backward(self, gy=1):
         y = self.y
         gx = gy * (1 - y * y)
         return gx
@@ -1959,7 +1961,7 @@ class Softmax:
         self.y = y
         return y
 
-    def backward(self, gy): # ソフトマックス本来の逆伝播
+    def backward(self, gy=1): # ソフトマックス本来の逆伝播
         y = self.y
         gx = y * gy
         sumgx = np.sum(gx, axis=-1, keepdims=True)
