@@ -1,5 +1,5 @@
 # stems_blocks_heads
-# 20261212 A.Inoue
+# 20261214 A.Inoue
 
 from ufiesia.Config import *
 from ufiesia import Neuron as nn
@@ -33,6 +33,10 @@ class Stem:
                 emb_dim, emb_dim, matmul=True, **kwargs)
         else:
             raise ValueError(f'Unknown stem type: {stem_type}')
+
+    def reset_cache(self):
+        if hasattr(self.transform, 'reset_cache'):
+            self.transform.reset_cache()
 
     def forward(self, x, **kwargs):
         if self.norm is not None:
@@ -289,6 +293,8 @@ class CausalConvFeedForward:
         pass  # Function.__init__ is not needed in ufiesia
         self.config = emb_dim, intermediate, expansion
         self.kernel_size = kernel_size
+        self.cache = None
+        self.use_cache = False
         self.conv = nn.Conv1dLayer(intermediate, kernel_size, 1, 0, **kwargs)
         self.act = cf.eval_in_module(activate, A)
         self.linear_o = nn.LinearLayer(matmul=True, **kwargs)
@@ -315,15 +321,26 @@ class CausalConvFeedForward:
         print(self.__class__.__name__,
             'fix_configuration', shape, self.config, 'kernel_size', self.kernel_size)
 
+    def reset_cache(self):
+        self.cache = None
+
     def forward(self, x, **kwargs):
         dropout = kwargs.pop('dropout', 0.0)
+        self.use_cache = kwargs.pop('use_cache', False)
         if None in self.config:
             self.fix_configuration(x.shape)
             
         y = x.transpose(0, 2, 1)        # (B,T,H) -> (B,H,T)
-        pad = self.kernel_size - 1      # causal padding
-        if pad > 0:
+
+        pad = self.kernel_size - 1
+        if self.use_cache and self.cache is not None:
+            y = np.concatenate((self.cache, y), axis=-1)
+        elif pad > 0:
             y = np.pad(y, ((0, 0), (0, 0), (pad, 0)))
+
+        if self.use_cache and pad > 0:
+            self.cache = y[:, :, -pad:].copy()
+
         y = self.conv.forward(y, **kwargs)        # (B,H,T+pad) -> (B,H,T)
         y = self.act.forward(y)
         y = y.transpose(0, 2, 1)        # (B,H,T) -> (B,T,H)
@@ -334,6 +351,8 @@ class CausalConvFeedForward:
 
 
     def backward(self, gy, flush=True):
+        if self.use_cache:
+            raise RuntimeError("CCFF cache does not support backward")
         gx = self.DO.backward(gy)
         gx = self.linear_o.backward(gx, flush=flush) # (B,T,H) -> (B,T,H)
         
@@ -473,6 +492,8 @@ class TransformerBlock:
             
     def reset_cache(self):
         self.sa.reset_cache()
+        if hasattr(self.ffwd, 'reset_cache'):
+            self.ffwd.reset_cache()
 
     def get_cache_length(self):
         return self.sa.kv_cache.length
