@@ -1,5 +1,5 @@
 # Neuron
-# 20261207 A.Inoue
+# 20261217 A.Inoue
 
 import copy
 import warnings
@@ -4650,9 +4650,8 @@ class AttentionCore:
         self.loss = 0
         self.tril = None # causalityの制御のマスク
         self.mask = None # 無効トークンのマスク
-        self.offset = None # Kの開始位置に対するQの開始位置
        
-    def forward(self, q, k, v, *, mask=None, offset=0, use_regularizer=True, **kwargs):
+    def forward(self, q, k, v, *, mask=None, use_regularizer=True, **kwargs):
         self.use_regularizer = use_regularizer and self.regularizer is not None
         self.q, self.k, self.v = q, k, v
         B, hq,Tq,Hq = q.shape
@@ -4678,13 +4677,11 @@ class AttentionCore:
         if self.score_damp: 
             a *= np.array(Hk ** -0.5, dtype=a.dtype) # Hk==Hq
 
-        if self.causality: # 時間の前後関係の保証
-            if (self.tril is None
-                    or self.tril.shape[-2:] != (Tq, Tk)
-                    or self.offset != offset):
-                self.tril = np.tri(Tq, Tk, k=offset,
+        if self.causality and Tq > 1: # 時間の前後関係の保証
+            if self.tril is None or self.tril.shape[-2:] != (Tq, Tk):
+                # Q と K の末尾は同時刻。K の先頭から見た Q の開始位置は Tk - Tq。
+                self.tril = np.tri(Tq, Tk, k=Tk-Tq,
                                    dtype=Config.dtype)[None,None,:,:]
-                self.offset = offset
             a += (self.tril - 1.0) * snp.inf
        
         if mask is None:   # 無効トークンの処理 
@@ -4738,7 +4735,7 @@ class AttentionCore:
         ga = self.softmax.backward(ga)
         if self.mask is not None:
             ga *= self.mask
-        if self.causality:    
+        if self.causality and Tq > 1:    
             ga *= self.tril
         if self.score_damp:
             ga *= np.array(Hk ** -0.5, dtype=ga.dtype)
@@ -4870,6 +4867,7 @@ class QueryChunkAttentionUnit_bkup(AttentionUnit_bkup):
                 a_chunk *= invrootH
 
             if self.causality:
+                # K の先頭から見た Q の開始位置に、チャンクの開始行 i を加える。
                 tril_chunk = np.tri(j-i, Tk, k=i, dtype=Config.dtype)[None, None, :, :]
                 self.tril[:,:,i:j,:] = tril_chunk
                 a_chunk += (tril_chunk - 1.0) * snp.inf
@@ -4952,6 +4950,7 @@ class QueryChunkAttentionUnit_bkup(AttentionUnit_bkup):
                 a_chunk *= invrootH
 
             if self.causality:
+                # K の先頭から見た Q の開始位置に、チャンクの開始行 i を加える。
                 tril_chunk = np.tri(j-i, Tk, k=i, dtype=Config.dtype)[None,None,:,:]
                 self.tril[:,:,i:j,:] = tril_chunk
                 a_chunk += (tril_chunk - 1.0) * snp.inf
@@ -5020,7 +5019,7 @@ class QueryChunkAttentionCore(AttentionCore):
         self.softmax = StatelessSoftmax(temperature=temperature)
         self.DO = StatelessDropout()
        
-    def forward(self, q, k, v, *, mask=None, offset=0, use_regularizer=True, **kwargs):
+    def forward(self, q, k, v, *, mask=None, use_regularizer=True, **kwargs):
         self.use_regularizer = use_regularizer and self.regularizer is not None
         self.q, self.k, self.v = q, k, v
         B, hq,Tq,Hq = q.shape
@@ -5045,8 +5044,7 @@ class QueryChunkAttentionCore(AttentionCore):
         chunk_size = Tq if self.chunk_size is None else self.chunk_size
         invrootH = np.array(Hk ** -0.5, dtype=Config.dtype)
 
-        if self.causality:
-            self.offset = offset
+        if self.causality and Tq > 1:
             self.tril = np.empty((1,1,Tq,Tk), dtype=Config.dtype)
     
         if mask is None:   # 無効トークンの処理
@@ -5079,8 +5077,9 @@ class QueryChunkAttentionCore(AttentionCore):
             if self.score_damp:
                 a_chunk *= invrootH
 
-            if self.causality:
-                tril_chunk = np.tri(j-i, Tk, k=offset+i, dtype=Config.dtype)[None, None, :, :]
+            if self.causality and Tq > 1:
+                # K の先頭から見た Q の開始位置に、チャンクの開始行 i を加える。
+                tril_chunk = np.tri(j-i, Tk, k=Tk-Tq+i, dtype=Config.dtype)[None, None, :, :]
                 self.tril[:,:,i:j,:] = tril_chunk
                 a_chunk += (tril_chunk - 1.0) * snp.inf
                 
@@ -5147,7 +5146,7 @@ class QueryChunkAttentionCore(AttentionCore):
             if self.score_damp:
                 a_chunk *= invrootH
 
-            if self.causality:
+            if self.causality and Tq > 1:
                 tril_chunk = self.tril[:,:,i:j,:]
                 a_chunk += (tril_chunk - 1.0) * snp.inf
                 
@@ -5185,7 +5184,7 @@ class QueryChunkAttentionCore(AttentionCore):
             # maskとcausalityとscore_damp
             if self.mask is not None:
                 ga_chunk *= self.mask
-            if self.causality:
+            if self.causality and Tq > 1:
                 ga_chunk *= tril_chunk
             if self.score_damp:
                 ga_chunk *= invrootH
@@ -5366,7 +5365,7 @@ class SelfAttention:
         # モデルの生成処理で、新しい系列の開始時やキャッシュ解放時に呼ぶ。
         self.kv_cache.reset()
 
-    def forward(self, x, **kwargs):
+    def forward(self, x, *, offset=0, **kwargs):
         use_cache = kwargs.pop('use_cache', False)
         if None in (*self.config, *self.linear_i.config, *self.linear_o.config):
             self.fix_configuration(x.shape)
@@ -5391,16 +5390,13 @@ class SelfAttention:
 
         # KVCache使用時は推論専用。maskは蓄積後のK全体に対応する。
         self.use_cache = use_cache
-        offset = self.kv_cache.length if use_cache else 0
 
         if self.rope is not None:
-            #q, k = self.rope(q, k)
             q[...], k[...] = self.rope(q, k, offset=offset) # インプレース更新
 
         if use_cache:
             k, v = self.kv_cache.append(k, v)
 
-        kwargs['offset'] = offset
         y = self.attention.forward(q, k, v, **kwargs)
         # ヘッド統合: (B,hq,T,H) -> (B,T,hq*H)
         y = y.transpose(0,2,1,3).reshape(B,T,hq*head_dim)
