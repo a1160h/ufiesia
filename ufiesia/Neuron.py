@@ -1,5 +1,5 @@
 # Neuron
-# 20261217 A.Inoue
+# 20261219 A.Inoue
 
 import copy
 import warnings
@@ -880,6 +880,9 @@ class LinearLayerCrossEntropy(LinearLayer):
         grad_x = np.zeros_like(x)
         ggamma = np.zeros_like(gamma) if self.scale else None
 
+        if not kd:
+            targets = np.reshape(t, (-1,))
+
         for start in range(0, n, self.tile_size):
             end = min(start + self.tile_size, n)
             tile_w = w[:, start:end]
@@ -892,14 +895,15 @@ class LinearLayerCrossEntropy(LinearLayer):
                 q_tile = q(start, end) if callable(q) else q[..., start:end]
                 gz = (p_tile - q_tile) * (tau / self.leading_size)
             else:
-                t_in_tile = (start <= t) & (t < end)
+                rows, = np.nonzero((start <= targets) & (targets < end))
                 gz = p_tile
-                if t_in_tile.any():
-                    tile_t = np.where(t_in_tile, t - start, 0).astype(np.int32)
-                    correction = -t_in_tile.astype(Config.dtype)[..., None]
-                    gz = F.scatter_add_along_axis(
-                        correction, tile_t[..., None], p_tile.shape, axis=-1)
-                    gz += p_tile
+                if rows.size:
+                    # 各行の正解は1つなので、同じ座標を二度更新することはない。
+                    cols = targets[rows] - start
+                    gz = np.reshape(p_tile, (-1, end - start))
+                    gz[rows, cols] -= 1
+                    gz = np.reshape(gz, p_tile.shape)
+                    gz = gz.astype(Config.dtype, copy=False)
                 gz /= self.leading_size
 
             gx, gw, gb, gg = self.dot_linear.backward(gz)
@@ -2777,7 +2781,7 @@ class Interpolate2dNearest(Interpolate2d):
         # N 軸だけ Python ループ、H/W は add.at に任せる
         for n in range(B*N):
             #gx_flat[n][h0, w0] += gy_flat[n]
-            np.add.at(gx_flat[n], (ih2, iw2), gy_flat[n])
+            snp.add_at(gx_flat[n], (ih2, iw2), gy_flat[n])
 
         return gx
 
@@ -3845,7 +3849,7 @@ class ParametersForEmbedding:
         if flush: # flush==Falseの場合には初回は明示的にflush_gradient()が必要
             self.flush_gradient()
         self.n_accum += 1
-        np.add.at(self.grad_w, x, gy)
+        snp.add_at(self.grad_w, x, gy)
 
     def flush_gradient(self):
         self.grad_w = np.zeros_like(self.w, dtype=Config.dtype)

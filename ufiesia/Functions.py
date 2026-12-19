@@ -688,7 +688,7 @@ class GetItem:
     def backward(self, gy):
         x = self.x
         gx = np.zeros_like(x, dtype=Config.dtype)
-        np.add.at(gx, self.slices, gy)
+        snp.add_at(gx, self.slices, gy)
         return gx
 
     def __call__(self, *args, **kwargs):
@@ -1451,10 +1451,10 @@ class TakeAlongAxis:
 
         if self.axis is None: # axis=Noneではxを一次元に展開して処理
             gx_flat = np.reshape(gx, -1)
-            np.add.at(gx_flat, self.indices, gy)
+            snp.add_at(gx_flat, self.indices, gy)
         else:
             index = _along_axis_index(self.indices, self.axis, x.shape, gy.shape)
-            np.add.at(gx, index, gy)
+            snp.add_at(gx, index, gy)
         return gx
 
     def __call__(self, *args, **kwargs):
@@ -1502,7 +1502,7 @@ class ScatterAddAlongAxis:
                 )
 
         index = _along_axis_index(self.indices, axis, y.shape, x.shape)
-        np.add.at(y, index, x)
+        snp.add_at(y, index, x)
 
         self.axis = axis
         return y
@@ -1682,7 +1682,7 @@ class Take:
         
         # 対象軸を一番前に持ってきながら、勾配をindicesの位置に設定
         gx = np.zeros_like(x, dtype=Config.dtype)
-        np.add.at(np.moveaxis(gx, axis, 0),
+        snp.add_at(np.moveaxis(gx, axis, 0),
                    indices,
                    np.moveaxis(gy_trans, axis, 0))
         return gx
