@@ -1,5 +1,5 @@
 # Functions 順伝播逆伝播双方に対応した関数
-# 20261207 A.Inoue
+# 20261221 A.Inoue
 
 from ufiesia.Config import *
 from ufiesia import safe_np as snp
@@ -805,7 +805,9 @@ class Transpose:
         return y
 
     def backward(self, gy):
-        axes = np.argsort(np.array(self.axes)) # cupy対応
+        axes = np.array(self.axes)
+        # 負の軸番号を正規化してから逆置換を求める。
+        axes = np.argsort(axes % axes.size)
         gx = np.transpose(gy, axes.tolist())   # cupy対応 
         return gx
 
