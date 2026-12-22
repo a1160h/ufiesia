@@ -1,5 +1,5 @@
 # Neuron
-# 20261219 A.Inoue
+# 20261221 A.Inoue
 
 import copy
 import warnings
