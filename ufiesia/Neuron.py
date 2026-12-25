@@ -1,5 +1,5 @@
 # Neuron
-# 20261221 A.Inoue
+# 20261225 A.Inoue
 
 import copy
 import warnings
@@ -4303,7 +4303,7 @@ class RoPE:
 
         # float16の場合は回転係数の生成をfloat32で行う。
         # baseのオーバーフローと回転角の精度低下を防止する。
-        dtype = 'float32' if x.dtype == np.dtype('float16') else x.dtype
+        dtype = 'float32' if x.dtype.name in ('float16', 'bfloat16') else x.dtype
 
         if self.inv_freq is None:
             if H % 2 != 0:
